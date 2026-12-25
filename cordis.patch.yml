@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-appbar
+      name: '@local/dsh-appbar'

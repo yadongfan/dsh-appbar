@@ -1,0 +1,17 @@
+node_modules/
+.pnpm-store/
+.npm-cache/
+.env
+.env.*
+!.env.example
+.npmrc
+*.tgz
+.dsh-ref/
+*.log
+test/.tmp/
+.artifacts/
+.e2e-home/
+tmp-home*/
+tmp-ref*/
+.DS_Store
+Thumbs.db

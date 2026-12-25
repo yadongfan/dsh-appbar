@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tabbed plugin navigation",
+    "description": "Turns the flat plugin list in the left sidebar into custom category tabs. Open More for a Start-menu-style plugin launcher: click any plugin to jump straight to it, or filter by category. The New plugin button uses DSH's original Create your plugin flow to open a new conversation with the sidebar plugin starter prompt. Choose Organize categories to create, rename, or delete categories, drag category cards (or use the arrow keys on a card's handle) to reorder them, drag plugin cards onto tabs (or pick a category on the card), and turn on Always show to keep a plugin at the top of every tab. The default category is 常用 (Frequently used), and at least one category always remains. Category order, assignments, and always-shown choices save immediately and survive refreshes. The UI follows the DSH theme. Disabling this plugin restores the original panel list."
+  }
+}
