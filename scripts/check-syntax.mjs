@@ -33,6 +33,13 @@ for (const key of ['bundle', 'client']) {
 if (pkg.dsh.client.platform !== 'web') throw new Error('dsh.client.platform must be web');
 if (!pkg.dsh.client.inject?.includes('@deepseek-ai/dsh-client-ui-sidebar')) throw new Error('client inject must include ui-sidebar');
 
+// The package name is the plugin row name and the browser module id; a stale
+// copy in the patch or the built client would make DSH fail to load the plugin.
+const patch = fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8');
+if (!patch.includes(`name: '${pkg.name}'`)) throw new Error('cordis.patch.yml plugin name must match package.json name');
+const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8');
+if (!client.includes(`id: '${pkg.name}'`)) throw new Error('client.js module id must match package.json name; run npm run build:client');
+
 const zh = JSON.parse(fs.readFileSync(path.join(root, 'locale/zh.json'), 'utf8'));
 const en = JSON.parse(fs.readFileSync(path.join(root, 'locale/en.json'), 'utf8'));
 for (const locale of [zh, en]) {
@@ -41,7 +48,7 @@ for (const locale of [zh, en]) {
 
 // Every t('key') in client sources must exist in both UI dictionaries.
 const { zh: uiZh, en: uiEn } = await import('../src/client/locales.js');
-const { findMissingKeys } = await import('../src/client/locale-check.js');
+const { findMissingKeys } = await import('./locale-check.mjs');
 const missing = findMissingKeys(uiZh, uiEn, path.join(root, 'src', 'client'));
 if (missing.length > 0) throw new Error(`missing UI locale keys:\n${missing.join('\n')}`);
 console.log('syntax, manifest, packaged files, and locale keys are valid.');

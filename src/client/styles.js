@@ -15,14 +15,28 @@ export const STYLES = `
 .dsa-nav button { font-family: inherit; }
 
 /* ── Sidebar tabs ───────────────────────────────────────────── */
-.dsa-tabs {
+.dsa-tabs-wrap {
   display: flex; align-items: center; gap: 2px; min-width: 0;
   padding: 0 3px 4px; margin: 0 0 2px;
+}
+.dsa-tabs {
+  position: relative; flex: 1 1 auto; display: flex; align-items: center; gap: 2px; min-width: 0;
   overflow-x: auto; overflow-y: hidden;
   scrollbar-width: none; -ms-overflow-style: none;
   overscroll-behavior-x: contain;
 }
 .dsa-tabs::-webkit-scrollbar { display: none; }
+.dsa-tabs-pager {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 30px; padding: 0; border: 0; border-radius: var(--dsw-radius-sm);
+  background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+.dsa-tabs-pager:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsa-tabs-pager:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
 .dsa-tab {
   position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center;
   height: 30px; padding: 0 9px 2px; border: 0; border-radius: var(--dsw-radius-sm);
@@ -309,8 +323,17 @@ export const STYLES = `
   border-color: var(--dsw-alias-brand-primary); border-style: dashed;
   background: color-mix(in srgb, var(--dsw-alias-brand-primary) 15%, var(--dsw-alias-bg-layer-1));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent);
-  transform: translateY(-1px);
 }
+.dsa-group-drop-label {
+  position: absolute; inset: 0; z-index: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 15%, var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1)));
+  color: var(--dsw-alias-brand-primary);
+  font-size: 13px; line-height: 20px; font-weight: 500; white-space: nowrap;
+  pointer-events: none; opacity: 0; visibility: hidden;
+}
+.dsa-group-card[data-drop='true'] .dsa-group-drop-label { opacity: 1; visibility: visible; }
 .dsa-group-main {
   display: inline-flex; align-items: center; gap: 6px; height: 100%; min-width: 0;
   padding: 0 5px 0 3px; border: 0; border-radius: var(--dsw-radius-md);
@@ -583,7 +606,7 @@ export const STYLES = `
 }
 @media (prefers-reduced-motion: reduce) {
   .dsa-launcher-mask, .dsa-launcher, .dsa-toast, .dsa-spinner { animation: none; }
-  .dsa-tab, .dsa-row, .dsa-row-pin, .dsa-launch-tile, .dsa-launch-tile-icon, .dsa-group-card, .dsa-group-all, .dsa-group-tool,
+  .dsa-tab, .dsa-tabs-pager, .dsa-row, .dsa-row-pin, .dsa-launch-tile, .dsa-launch-tile-icon, .dsa-group-card, .dsa-group-all, .dsa-group-tool,
   .dsa-group-grip,
   .dsa-filter-pill, .dsa-manage-tile, .dsa-card-grip, .dsa-switch-track, .dsa-switch-thumb, .dsa-pin-toggle, .dsa-icon-btn, .dsa-btn, .dsa-search-input { transition: none; }
 }

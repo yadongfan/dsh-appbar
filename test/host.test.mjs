@@ -16,7 +16,7 @@ function jsonRequest(method, value) {
 
 function harness({ withEditor = true, failEdit = false } = {}) {
   let raw = { layout: '' };
-  const entry = { id: 'dsh-appbar', name: '@local/dsh-appbar' };
+  const entry = { id: 'dsh-appbar', name: '@acme/dsh-appbar' };
   const config = { get: () => raw };
   let edits = 0;
   let fail = failEdit;
@@ -110,12 +110,14 @@ test('findOwnEntry prefers ctx.fiber.entry and falls back to the profile ledger'
   const direct = { id: 'direct' };
   assert.equal(findOwnEntry({ fiber: { entry: direct } }, null), direct);
   const other = { id: 'other', name: 'other-plugin' };
-  const mine = { id: 'row-uuid', name: '@local/dsh-appbar' };
+  const mine = { id: 'row-uuid', name: '@acme/dsh-appbar' };
   const editor = { entries: () => [other, mine] };
   assert.equal(findOwnEntry({}, editor), mine);
   assert.equal(findOwnEntry({}, { entries: () => [other] }), null);
   const optionsEntry = { id: 'x', options: { id: 'dsh-appbar' } };
   assert.equal(findOwnEntry({}, { entries: () => [optionsEntry] }), optionsEntry);
+  const unscoped = { id: 'y', name: 'dsh-appbar' };
+  assert.equal(findOwnEntry({}, { entries: () => [other, unscoped] }), unscoped);
 });
 
 test('GET returns null before first save, then returns the persisted layout', async () => {

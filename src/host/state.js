@@ -70,7 +70,9 @@ export function findOwnEntry(ctx, editor) {
       entry && entry.options && entry.options.name,
       entry && entry.moduleName,
     ].filter(value => typeof value === 'string');
-    if (names.some(name => name === 'dsh-appbar' || name === '@local/dsh-appbar' || name.endsWith('/dsh-appbar'))) {
+    // Match the unscoped package name and any scope of it (for example
+    // `@scope/dsh-appbar`) without hardcoding the publisher's scope.
+    if (names.some(name => name === 'dsh-appbar' || name.endsWith('/dsh-appbar'))) {
       return entry;
     }
   }

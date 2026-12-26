@@ -9,6 +9,7 @@ import { zh } from '../src/client/locales.js';
 import { DEFAULT_TAB_ID, STATE_VERSION, defaultState } from '../src/client/model.js';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/', pretendToBeVisual: true });
 globalThis.window = dom.window;
 globalThis.document = dom.window.document;
@@ -36,7 +37,7 @@ let definition = null;
 dom.window.__ModuleLoader__ = { load(value) { definition = value; } };
 vm.runInThisContext(fs.readFileSync(path.join(rootDir, 'client.js'), 'utf8'), { filename: 'client.js' });
 assert.ok(definition, 'client.js must register a module');
-assert.equal(definition.id, '@local/dsh-appbar');
+assert.equal(definition.id, pkg.name);
 const clientModule = definition.factory((id) => {
   if (id === 'react') return React;
   if (id === 'react-dom') return ReactDOM;
@@ -262,6 +263,38 @@ function tabButton(app, name) {
   return Array.from(app.scroll.querySelectorAll('.dsa-tab')).find(tab => tab.textContent === name);
 }
 
+function mockTabsLayout(app, layout, tabWidth = 68) {
+  const strip = app.scroll.querySelector('.dsa-tabs');
+  assert.ok(strip, 'tab strip must exist');
+  let scrollLeft = 0;
+  Object.defineProperty(strip, 'clientWidth', { configurable: true, get: () => layout.clientWidth });
+  Object.defineProperty(strip, 'scrollWidth', { configurable: true, get: () => layout.scrollWidth });
+  Object.defineProperty(strip, 'scrollLeft', {
+    configurable: true,
+    get: () => scrollLeft,
+    set: (value) => {
+      const max = Math.max(0, layout.scrollWidth - layout.clientWidth);
+      scrollLeft = Math.max(0, Math.min(max, value));
+    },
+  });
+  strip.scrollTo = ({ left }) => {
+    strip.scrollLeft = left;
+    strip.dispatchEvent(new Event('scroll'));
+  };
+  Array.from(strip.querySelectorAll('.dsa-tab')).forEach((tab, index) => {
+    Object.defineProperty(tab, 'offsetLeft', { configurable: true, get: () => index * tabWidth });
+    Object.defineProperty(tab, 'offsetWidth', { configurable: true, get: () => tabWidth });
+  });
+  return strip;
+}
+
+async function notifyResize() {
+  await act(async () => {
+    window.dispatchEvent(new Event('resize'));
+    await flush();
+  });
+}
+
 async function openLauncher(app) {
   await click(app.scroll.querySelector('.dsa-row[data-more="true"] .dsa-row-main'));
   return document.querySelector('.dsa-launcher');
@@ -470,6 +503,70 @@ test('a tile from another category launches once and leaves the sidebar on that 
     const activeRow = app.scroll.querySelector('.dsa-row[data-active="true"]');
     assert.ok(activeRow);
     assert.equal(activeRow.querySelector('.dsa-row-title').textContent, '日历');
+  } finally {
+    await app.cleanup();
+  }
+});
+
+test('overflowing sidebar categories show paging arrows and keep the active tab in view', async () => {
+  const manyTabs = Array.from({ length: 10 }, (_, index) => ({
+    id: index === 0 ? DEFAULT_TAB_ID : `tab_${index}`,
+    name: index === 0 ? '常用' : `分类${index + 1}`,
+  }));
+  const app = await renderApp({ initial: { version: STATE_VERSION, tabs: manyTabs, assignments: {}, pinned: [] } });
+  try {
+    const strip = app.scroll.querySelector('.dsa-tabs');
+    assert.ok(strip);
+    assert.deepEqual(Array.from(strip.querySelectorAll('.dsa-tab')).map(tab => tab.textContent), manyTabs.map(tab => tab.name));
+    assert.equal(app.scroll.querySelectorAll('.dsa-tabs-pager').length, 0, 'no arrows are rendered while every tab fits');
+
+    // Simulate a narrow sidebar showing only part of the 10 × 68px tab strip.
+    const layout = { clientWidth: 200, scrollWidth: 680 };
+    mockTabsLayout(app, layout);
+    await notifyResize();
+
+    let prev = app.scroll.querySelector('.dsa-tabs-pager[data-direction="prev"]');
+    let next = app.scroll.querySelector('.dsa-tabs-pager[data-direction="next"]');
+    assert.equal(prev, null, 'no previous arrow at the start of the strip');
+    assert.ok(next, 'the next arrow signals hidden categories on the right');
+    assert.equal(next.getAttribute('aria-label'), zh.tabsNext);
+    assert.equal(next.getAttribute('title'), zh.tabsNext);
+    assert.equal(next.getAttribute('aria-hidden'), null);
+    assert.ok(next.querySelector('svg'), 'the pager renders a visible chevron glyph');
+
+    // Paging moves by 80% of the visible strip and reveals the previous arrow.
+    await click(next);
+    assert.equal(strip.scrollLeft, 160);
+    prev = app.scroll.querySelector('.dsa-tabs-pager[data-direction="prev"]');
+    next = app.scroll.querySelector('.dsa-tabs-pager[data-direction="next"]');
+    assert.ok(prev);
+    assert.equal(prev.getAttribute('aria-label'), zh.tabsPrev);
+    assert.equal(prev.getAttribute('title'), zh.tabsPrev);
+    assert.ok(next);
+    assert.equal(tabButton(app, '常用').getAttribute('aria-selected'), 'true', 'paging only scrolls; it does not change the filter');
+
+    // Paging to the end hides the next arrow.
+    await click(next);
+    assert.equal(strip.scrollLeft, 320);
+    await click(app.scroll.querySelector('.dsa-tabs-pager[data-direction="next"]'));
+    assert.equal(strip.scrollLeft, 480);
+    assert.ok(app.scroll.querySelector('.dsa-tabs-pager[data-direction="prev"]'));
+    assert.equal(app.scroll.querySelector('.dsa-tabs-pager[data-direction="next"]'), null);
+
+    // Back to the start, then select the last (previously off-screen) category.
+    strip.scrollLeft = 0;
+    await act(async () => { strip.dispatchEvent(new Event('scroll')); await flush(); });
+    const lastTab = strip.querySelectorAll('.dsa-tab')[manyTabs.length - 1];
+    await click(lastTab);
+    assert.equal(lastTab.getAttribute('aria-selected'), 'true');
+    assert.equal(strip.scrollLeft, 480, 'the selected tab is scrolled into view');
+    assert.equal(app.scroll.querySelector('.dsa-tabs-pager[data-direction="next"]'), null);
+    assert.ok(app.scroll.querySelector('.dsa-tabs-pager[data-direction="prev"]'));
+
+    // When the sidebar widens enough to fit every category, the arrows disappear.
+    layout.clientWidth = 680;
+    await notifyResize();
+    assert.equal(app.scroll.querySelectorAll('.dsa-tabs-pager').length, 0);
   } finally {
     await app.cleanup();
   }
@@ -850,6 +947,67 @@ test('browse footer shows New plugin before Organize categories and runs the ori
     await click(buttonByText(launcher, '整理分类'));
     assert.equal(launcher.getAttribute('data-mode'), 'organize');
     assert.equal(launcher.querySelector('.dsa-create-plugin-btn'), null);
+  } finally {
+    await app.cleanup();
+  }
+});
+
+test('dragging a plugin over a category keeps the category label stable and shows a layout-neutral drop hint', async () => {
+  const app = await renderApp();
+  try {
+    await openLauncher(app);
+    const launcher = await enterOrganize();
+    const tile = manageTileByName('插件');
+    const card = groupCardByName('常用');
+    const dataTransfer = makeDataTransfer();
+    await act(async () => {
+      const start = new Event('dragstart', { bubbles: true, cancelable: true });
+      Object.defineProperty(start, 'dataTransfer', { value: dataTransfer });
+      tile.dispatchEvent(start);
+      await flush();
+    });
+    assert.equal(card.getAttribute('data-drop'), 'false');
+    const idleName = card.querySelector('.dsa-group-name').textContent;
+    const idleHint = card.querySelector('.dsa-group-drop-label');
+    assert.equal(idleHint.textContent, '放到这里', 'the hint is always mounted so showing it adds no DOM nodes');
+
+    await act(async () => {
+      const over = new Event('dragover', { bubbles: true, cancelable: true });
+      Object.defineProperty(over, 'dataTransfer', { value: dataTransfer });
+      card.dispatchEvent(over);
+      await flush();
+    });
+    // The hovered card stays the same node and keeps its name: nothing swaps text
+    // or changes width under the pointer (the old label swap caused flicker loops).
+    assert.equal(groupCardByName('常用'), card);
+    assert.equal(card.getAttribute('data-drop'), 'true');
+    assert.equal(card.querySelector('.dsa-group-name').textContent, idleName);
+    assert.equal(card.querySelector('.dsa-group-drop-label'), idleHint);
+    assert.equal(card.querySelector('.dsa-group-main').textContent.includes('放到这里'), false);
+
+    // Style guard: the drop feedback must not move or resize the hit target.
+    const css = fs.readFileSync(path.join(rootDir, 'src', 'client', 'styles.js'), 'utf8');
+    const dropRule = css.match(/\.dsa-group-card\[data-drop='true'\]\s*\{[^}]*\}/)?.[0] ?? '';
+    assert.ok(dropRule.includes('border-style: dashed'), 'drop state should stay visibly highlighted');
+    assert.equal(/transform\s*:/.test(dropRule), false, 'the drop target must not translate while hovered');
+    const hintRule = css.match(/\.dsa-group-drop-label\s*\{[^}]*\}/)?.[0] ?? '';
+    assert.match(hintRule, /position:\s*absolute/);
+    assert.match(hintRule, /pointer-events:\s*none/);
+
+    await act(async () => {
+      const leave = new Event('dragleave', { bubbles: true, cancelable: true });
+      Object.defineProperty(leave, 'relatedTarget', { value: document.body });
+      card.dispatchEvent(leave);
+      await flush();
+    });
+    assert.equal(card.getAttribute('data-drop'), 'false');
+    await act(async () => {
+      const end = new Event('dragend', { bubbles: true, cancelable: true });
+      Object.defineProperty(end, 'dataTransfer', { value: dataTransfer });
+      tile.dispatchEvent(end);
+      await flush();
+    });
+    assert.equal(launcher.querySelectorAll('.dsa-manage-tile[data-dragging="true"]').length, 0);
   } finally {
     await app.cleanup();
   }

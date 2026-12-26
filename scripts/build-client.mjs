@@ -10,7 +10,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const entry = path.join(root, 'src', 'client', 'index.jsx');
 const output = path.join(root, 'client.js');
 const checkOnly = process.argv.includes('--check');
-const ID = '@local/dsh-appbar';
+// DSH loads the browser module by the package name, so derive the module id
+// from package.json instead of duplicating it here.
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const ID = pkg.name;
+if (typeof ID !== 'string' || ID.trim() === '') throw new Error('package.json must declare a name');
 
 const result = await build({
   entryPoints: [entry],

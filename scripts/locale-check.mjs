@@ -6,7 +6,7 @@ function sourceFiles(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) files.push(...sourceFiles(full));
-    else if (/\.(jsx?|mjs)$/.test(entry.name) && entry.name !== 'locale-check.js') files.push(full);
+    else if (/\.(jsx?|mjs)$/.test(entry.name)) files.push(full);
   }
   return files;
 }

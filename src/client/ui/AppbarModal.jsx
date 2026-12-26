@@ -812,9 +812,12 @@ export function AppbarModal({
                           title={isDrop ? t('dropHere') : t('tabCountAria', { name: tab.name, count })}
                           onClick={() => { setFilter(tab.id); setPendingDelete(null); }}
                         >
-                          <span className="dsa-group-name">{isDrop ? t('dropHere') : tab.name}</span>
+                          <span className="dsa-group-name">{tab.name}</span>
                           <span className="dsa-group-count">{count}</span>
                         </button>
+                        {/* Layout-neutral drop hint: the card keeps its name and width so
+                            the pointer never falls off the target and re-triggers dragover. */}
+                        <span className="dsa-group-drop-label" aria-hidden="true">{t('dropHere')}</span>
                         <span className="dsa-group-tools">
                           <button
                             type="button"

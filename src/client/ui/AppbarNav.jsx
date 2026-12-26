@@ -1,9 +1,149 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { panelsInTab, pinnedPanels, sidebarTabs } from '../model.js';
-import { MoreIcon, PinIcon } from '../icons.jsx';
+import { ChevronLeftIcon, ChevronRightIcon, MoreIcon, PinIcon } from '../icons.jsx';
 
 function tabName(tab) {
   return tab.name ?? '';
+}
+
+function prefersReducedMotion() {
+  try {
+    return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
+function scrollStripTo(element, left) {
+  const max = Math.max(0, element.scrollWidth - element.clientWidth);
+  const target = Math.max(0, Math.min(max, left));
+  if (typeof element.scrollTo === 'function') {
+    try {
+      element.scrollTo({ left: target, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      return;
+    } catch {
+      // Fall through to direct assignment when scrollTo options are unsupported.
+    }
+  }
+  element.scrollLeft = target;
+}
+
+/**
+ * Category tabs for the sidebar. When the strip is wider than the sidebar, the
+ * hidden scrollbar gives no hint that more categories exist, so edge-aware
+ * pager buttons appear to page through them. The active tab is always kept in
+ * view, including after it is selected programmatically (for example from a
+ * launch tile or the organizer).
+ */
+function CategoryTabs({ tabs, activeTabId, t, onSelectTab }) {
+  const scrollerRef = useRef(null);
+  const tabRefs = useRef(new Map());
+  const [paging, setPaging] = useState({ prev: false, next: false });
+  const layoutKey = tabs.map(tab => `${tab.id}\u0001${tabName(tab)}`).join('\u0000');
+
+  function syncPaging() {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const max = Math.max(0, el.scrollWidth - el.clientWidth);
+    const prev = max > 1 && el.scrollLeft > 1;
+    const next = max > 1 && el.scrollLeft < max - 1;
+    setPaging(current => (current.prev === prev && current.next === next ? current : { prev, next }));
+  }
+
+  function page(direction) {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const step = Math.max(48, Math.round(el.clientWidth * 0.8)) * direction;
+    scrollStripTo(el, el.scrollLeft + step);
+  }
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return undefined;
+    syncPaging();
+    const handleScroll = () => syncPaging();
+    el.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleScroll);
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(handleScroll);
+      observer.observe(el);
+      for (const child of Array.from(el.children)) observer.observe(child);
+    }
+    return () => {
+      el.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+      if (observer) observer.disconnect();
+    };
+    // Re-attach when tabs are added, removed, renamed or reordered.
+  }, [layoutKey]);
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    const tab = activeTabId === null ? null : tabRefs.current.get(activeTabId);
+    if (el && tab) {
+      const viewStart = el.scrollLeft;
+      const viewEnd = viewStart + el.clientWidth;
+      const tabStart = tab.offsetLeft;
+      const tabEnd = tabStart + tab.offsetWidth;
+      if (tabStart < viewStart || tabEnd > viewEnd) {
+        scrollStripTo(el, tabStart < viewStart ? tabStart - 4 : tabEnd - el.clientWidth + 4);
+      }
+    }
+    syncPaging();
+  }, [activeTabId, layoutKey]);
+
+  return (
+    <div className="dsa-tabs-wrap">
+      {paging.prev ? (
+        <button
+          type="button"
+          className="dsa-tabs-pager"
+          data-direction="prev"
+          aria-label={t('tabsPrev')}
+          title={t('tabsPrev')}
+          onClick={() => page(-1)}
+        >
+          <ChevronLeftIcon size={14} />
+        </button>
+      ) : null}
+      <div ref={scrollerRef} className="dsa-tabs" role="tablist" aria-label={t('tabGroupLabel')}>
+        {tabs.map(tab => {
+          const name = tabName(tab);
+          return (
+            <button
+              key={tab.id}
+              ref={(node) => {
+                if (node) tabRefs.current.set(tab.id, node);
+                else tabRefs.current.delete(tab.id);
+              }}
+              type="button"
+              role="tab"
+              className="dsa-tab"
+              aria-selected={activeTabId === tab.id}
+              title={t('tabCountAria', { name, count: tab.count })}
+              onClick={() => onSelectTab(tab.id)}
+            >
+              {name}
+            </button>
+          );
+        })}
+      </div>
+      {paging.next ? (
+        <button
+          type="button"
+          className="dsa-tabs-pager"
+          data-direction="next"
+          aria-label={t('tabsNext')}
+          title={t('tabsNext')}
+          onClick={() => page(1)}
+        >
+          <ChevronRightIcon size={14} />
+        </button>
+      ) : null}
+    </div>
+  );
 }
 
 function PanelGlyph({ id, size, active, renderFactorySlot }) {
@@ -156,24 +296,7 @@ export function AppbarNav({
   return (
     <div className="dsa-nav" aria-label={t('appName')}>
       {tabs.length > 0 ? (
-        <div className="dsa-tabs" role="tablist" aria-label={t('tabGroupLabel')}>
-          {tabs.map(tab => {
-            const name = tabName(tab);
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                className="dsa-tab"
-                aria-selected={activeTabId === tab.id}
-                title={t('tabCountAria', { name, count: tab.count })}
-                onClick={() => onSelectTab(tab.id)}
-              >
-                {name}
-              </button>
-            );
-          })}
-        </div>
+        <CategoryTabs tabs={tabs} activeTabId={activeTabId} t={t} onSelectTab={onSelectTab} />
       ) : null}
 
       {pinned.length > 0 ? (

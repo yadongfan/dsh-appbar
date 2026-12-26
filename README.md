@@ -15,6 +15,7 @@
 - **「更多」先打开插件面板**：在左侧插件区点击「更多」，弹出靠侧栏右侧展开的「插件」面板。默认是可直接操作的浏览模式，不先进入管理界面。
 - **点插件就是打开插件**：面板里的插件磁贴与左侧列表共用同一个打开逻辑。单击即跳转到对应插件并关闭面板，当前打开的插件带有高亮边框，并为读屏提供「当前打开」标记。
 - **按分类缩小范围**：面板顶部是「全部」与各分类的筛选胶囊，显示每个分类的插件数量；搜索框始终搜索全部插件，输入关键词时会自动切回「全部」，避免漏掉其他分类。
+- **分类太多可翻页**：侧栏的分类 TAB 超出宽度时，会在左右出现翻页箭头，按页浏览被遮住的分类；选中的分类始终自动滚入可见区域，没有溢出时不显示箭头、不多占空间。
 - **常驻一眼可见**：设为常驻的插件在面板内有图钉角标，在侧栏中独立列于「常驻」分组，切换任何分类都始终可见。
 - **侧栏轻量**：日常只展示分类 TAB、常驻分组、当前分类下的插件以及「更多」入口，不再一次铺开所有插件。
 
@@ -38,7 +39,10 @@
 
 要求 DSH `^0.3.0-rc.5`（界面验证使用 `0.3.0-rc.5`）。
 
-在 DSH 侧栏打开「插件」，点击「添加插件」，输入本仓库地址（`https://github.com/yadongfan/dsh-appbar`），或先 `git clone` 再选择克隆后的本地目录；随后按界面提示安装并启用本插件。仓库中包含构建后的 `client.js`，通过 DSH 安装时不需要另启服务或手动构建。
+- **npm 包**：在 DSH 侧栏打开「插件」，点击「添加插件」，输入包名 `dsh-appbar`（可带版本范围，如 `dsh-appbar@0.1.0`），按界面提示安装并启用本插件。
+- **Git 仓库或本地目录**：在「添加插件」中输入本仓库地址（`https://github.com/yadongfan/dsh-appbar`），或先 `git clone` 再选择克隆后的本地目录。
+
+包内已包含构建后的 `client.js`，安装时不需要另启服务或手动构建。
 
 ## 给使用者的上手步骤
 
@@ -97,6 +101,19 @@ npm test                 # 校验 client.js 为最新后运行模型 / Host / �
 ```
 
 仓库包含 `client.js`。修改 `src/client/` 后需要重新执行 `npm run build:client`，并将更新后的构建产物一起提交。
+
+### 发布到 npm
+
+`package.json` 的 `publishConfig` 指向官方源 `https://registry.npmjs.org/` 并声明 `access: public`，因此即使本机 `npm config get registry` 是只读镜像，发布也会走官方源。首次发布前先登录：
+
+```bash
+npm login --registry https://registry.npmjs.org/
+npm run check && npm test     # prepublishOnly 也会在发布前自动执行
+npm pack --dry-run            # 确认包内文件
+npm publish
+```
+
+包名以 `package.json` 的 `name` 为准：`scripts/build-client.mjs` 用它生成 `client.js` 的模块 id，`cordis.patch.yml` 的插件行名称必须与之一致，`npm run check` 会校验三处是否同步。改名后需要重新执行 `npm run build:client`。
 
 | 路径 | 内容 |
 | --- | --- |
